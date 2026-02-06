@@ -1,65 +1,118 @@
-# Encrypted NFT Reference Implementation (Seed Phrase Hunt)
+# Skullcoin Labs — Encrypted NFT Contracts (eNFT)
 
-This repository contains Clarity smart contracts for Encrypted NFT primitive (commitment-based private metadata) and a competitive “Seed Phrase Hunt” game mode built on top of it.
+Smart contracts powering Encrypted NFT (eNFT) primitive and the **Seed Phrase Hunt** game mode on **Stacks** (Bitcoin L2).
 
-### What’s inside
+> NFTs with two layers: **public metadata** visible to everyone, and a **private payload** accessible only to the current owner.  
+> This enables incomplete-information games on-chain — negotiation, bluffing, and strategy that transparent ledgers normally make difficult.
 
-Base contract: orchestrates game flow (sale, minting, burning, payouts).
+---
 
-NFT contracts: phase-based NFTs used by the game mode.
+## What’s inside
 
-eNFT hooks: events + read-only access patterns intended for wallets/indexers.
+| Contract | Purpose |
+|---------|---------|
+| `skullcoin-competitive-seed-base` | Core game logic — minting, burning, payouts, sale control |
+| `skullcoin-competitive-seed-phase1` | Phase 1 NFT collection (base tier) |
+| `skullcoin-competitive-seed-phase2` | Phase 2 NFT collection (upgrade tier, created via Phase 1 burns) |
 
-### Base Contract
+### Seed Phrase Hunt (game mode)
+Each NFT carries a **hidden BIP-39 seed phrase word** as its private payload. Players mint, trade, and negotiate to assemble a complete phrase that unlocks a prize.
 
-All operations performed by the user in the web interface (on the website) are executed in this contract.
+**Upgrade loop:** burning **5× Phase 1 NFTs → mints 1× Phase 2 NFT**, creating a deflationary “merge” mechanic that makes rarer payloads harder to obtain.
 
-Contract Address: https://explorer.hiro.so/txid/SP3T54N6G4HN7GPBCYMSDKP4W00C45X19GQ4VT13Y.skullcoin-competitive-seed-base?chain=mainnet
+---
 
-### NFT Contracts
+## Deployed contracts (Mainnet)
 
-Phase 1 Contract Address: https://explorer.hiro.so/txid/SP3T54N6G4HN7GPBCYMSDKP4W00C45X19GQ4VT13Y.skullcoin-competitive-seed-phase1?chain=mainnet
+> Replace the links below with the **exact Hiro Explorer URLs** that open correctly.
 
-Phase 2 Contract Address: https://explorer.hiro.so/txid/SP3T54N6G4HN7GPBCYMSDKP4W00C45X19GQ4VT13Y.skullcoin-competitive-seed-phase1?chain=mainnet
+- **Base Contract:** [SP3T54N6G4HN7GPBCYMSDKP4W00C45X19GQ4VT13Y.skullcoin-competitive-seed-base](https://explorer.hiro.so/txid/SP3T54N6G4HN7GPBCYMSDKP4W00C45X19GQ4VT13Y.skullcoin-competitive-seed-base?chain=mainnet) 
 
-### Functions
+- **Phase 1 NFT:** [SP3T54N6G4HN7GPBCYMSDKP4W00C45X19GQ4VT13Y.skullcoin-competitive-seed-phase1](https://explorer.hiro.so/txid/SP3T54N6G4HN7GPBCYMSDKP4W00C45X19GQ4VT13Y.skullcoin-competitive-seed-phase1?chain=mainnet) 
 
-**Public**
+- **Phase 2 NFT:** [SP3T54N6G4HN7GPBCYMSDKP4W00C45X19GQ4VT13Y.skullcoin-competitive-seed-phase2](https://explorer.hiro.so/txid/SP3T54N6G4HN7GPBCYMSDKP4W00C45X19GQ4VT13Y.skullcoin-competitive-seed-phase1?chain=mainnet)
+ 
+---
 
-sale-enabled: Check sales active or not.
+## Contract API
 
-burn-enabled: Check burn active or not.
+### Game control (owner-only)
 
-flip-sale: Toggles the public sale state. Only callable by the contract owner.
+| Function | Description |
+|----------|-------------|
+| `flip-sale` | Toggle public minting on/off |
+| `flip-burn` | Toggle burning (phase upgrades) on/off |
+| `deposit-ft` | Deposit SIP-010 tokens into the contract (prize pool) |
+| `withdraw-ft` | Withdraw SIP-010 tokens from the contract |
+| `withdraw-stx` | Withdraw STX from the contract |
 
-flip-burn: Toggles the burn state. Only callable by the contract owner.
+### Player actions
 
-deposit-ft: Deposit SIP-010 tokens in contract. Only callable by the contract owner.
+| Function | Description |
+|----------|-------------|
+| `claim-one` | Mint 1 NFT |
+| `claim-five` | Mint 5 NFTs |
+| `claim-ten` | Mint 10 NFTs |
+| `claim-twenty-five` | Mint 25 NFTs |
+| `burn-phase-1` | Burn 5 Phase 1 NFTs → receive Phase 2 NFT |
+| `burn-phase-2` | Burn 5 Phase 2 NFTs → receive higher-tier reward (mode-specific) |
 
-withdraw-ft: Withdrawal SIP-010 tokens from contract. Only callable by the contract owner.
+### Read-only
 
-withdraw-stx: Withdrawal STX from contract. Only callable by the contract owner.
+| Function | Description |
+|----------|-------------|
+| `sale-enabled` | Check if public minting is active |
+| `burn-enabled` | Check if burning is active |
 
-claim-one: Mints 1 NFT.
+### Internal (implementation detail)
 
-claim-five: Mints 5 NFTs.
+| Function | Description |
+|----------|-------------|
+| `claim` | Single-mint helper used by batch functions |
+| `send-ft-to-winner` | Distribute SIP-010 prize tokens under game-defined conditions |
 
-claim-ten: Mints 10 NFTs.
+---
 
-claim-twenty-five: Mints 25 NFTs.
+## How the encrypted layer works (high level)
 
-burn-phase-1: Burns 5 NFTs of the first level.
+The contracts handle **ownership, transfers, minting, burning, and payouts**.  
+The private payload is gated by **ownership**: only the current owner can access/decrypt it via a signed request.
 
-burn-phase-2: Burns 5 NFTs of the second level.
+**Current model (v1 — hybrid):**
+- **On-chain:** NFT ownership + commitment hash + transfer/burn logic
+- **Off-chain (app layer):** encrypted payload storage + owner-gated decryption
+- **Commitment hash** prevents payload swaps (the app must match the on-chain commitment)
 
-**Private**
+**Roadmap (optional):**
+We aim to reduce trust assumptions over time (e.g., more on-chain storage / stronger verification guarantees).  
+See SIP + docs for the evolving spec and security considerations.
 
-claim: Mints 1 NFT. Used internally in claim-five, etc.
+---
 
-send-ft-to-winner: Send SIP-010 tokens to winner player in claim function for tokens NFTs.
+## Development
 
-**Internal Calls**
+**Requirements:** Clarinet (Hiro) — https://github.com/hirosystems/clarinet
 
-as-contract: Registers the minting address for NFT contracts.
+```bash
+# Run tests
+clarinet test
 
-# Made with :heart:
+# Check contracts
+clarinet check
+
+# Console (local devnet)
+clarinet console
+```
+
+## Project structure:
+
+contracts/       # Clarity smart contracts
+settings/        # Clarinet deployment configs
+Clarinet.toml    # Project manifest
+
+## License
+
+GPL-3.0 
+
+
+
