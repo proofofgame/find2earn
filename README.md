@@ -1,4 +1,14 @@
-# Skullcoin Competitive Seed Phrase Find
+# Encrypted NFT Reference Implementation (Seed Phrase Hunt)
+
+This repository contains Clarity smart contracts for Encrypted NFT primitive (commitment-based private metadata) and a competitive “Seed Phrase Hunt” game mode built on top of it.
+
+### What’s inside
+
+Base contract: orchestrates game flow (sale, minting, burning, payouts).
+
+NFT contracts: phase-based NFTs used by the game mode.
+
+eNFT hooks: events + read-only access patterns intended for wallets/indexers.
 
 ### Base Contract
 
